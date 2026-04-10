@@ -1,0 +1,102 @@
+---
+title: "Regression Analysis of the mtcars Data"
+author: "Marta Z. Naves Sánchez"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+# Regression Analysis of the mtcars Data
+
+## Summary
+
+This report analyzes the relationship between vehicle characteristics and fuel efficiency using the `mtcars` dataset. The primary question of interest is which variables best explain miles per gallon (`mpg`), and whether transmission type (automatic vs manual) significantly impacts fuel efficiency after adjusting for vehicle design characteristics. Exploratory data analysis suggests strong relationships between mpg, vehicle weight, horsepower, and transmission. Multiple regression models were fit and compared using adjusted R² and AIC. The final selected model indicates that weight and horsepower are the strongest predictors of fuel efficiency, while the apparent advantage of manual transmission diminishes after adjustment for confounding variables. Diagnostic checks suggest model assumptions are reasonably satisfied. Uncertainty was quantified using confidence intervals and hypothesis testing.
+
+```{r data, echo=TRUE}
+library(ggplot2)
+summary(mtcars)
+```
+
+First we will take a look to the fuel consumption and automobile design characteristics for 32 cars. The response variable analyzed is fuel efficiency (`mpg`). The main goal is to determine which variables predict fuel efficiency and if the transmission type (`am`) affect `mpg` after adjustment.
+
+```{r intro, echo=TRUE}
+ggplot(mtcars, aes(wt,mpg)) +
+  geom_point() + geom_smooth(method="lm", se= FALSE) + 
+  labs(title="MPG vs Weight",x= "weight",y= "MPG")
+
+ggplot(mtcars, aes(factor(am),mpg)) + geom_boxplot() +
+  labs(title= "MPG by Transmission", x= "Transmission (0=Auto, 1=Manual)",  x= "Transmission (0=Auto, 1=Manual)", y= "MPG")
+```
+
+Fuel efficiency decreases as vehicle weight increases, indicating heavier cars consume more fuel. Manual transmission cars appear more fuel efficient, though this difference may be partly explained by other vehicle characteristics. The correlation between horsepower and weight suggests these predictors should be considered jointly when modeling MPG.
+
+### Regression Modeling
+
+Now we will begin with a simple model and gradually add predictors.
+
+```{r regression, echo=TRUE}
+# Transmission Only
+m1 <- lm(mpg ~ am, data = mtcars)
+summary(m1)
+confint(m1)
+
+# Adjust for Weight
+m2 <- lm(mpg ~ am + wt, data = mtcars)
+summary(m2)
+
+# Multiple Regression
+m3 <- lm(mpg ~ am + wt + hp, data = mtcars)
+summary(m3)
+
+AIC(m1, m2, m3)
+```
+
+```{r model1, echo=TRUE}
+# Transmission Only:compares MPG between manual and automatic cars only.
+m1 <- lm(mpg ~ am, data = mtcars)
+summary(m1)
+confint(m1)
+```
+
+Model 1 examines the relationship between transmission type and fuel efficiency. The results suggest that manual transmission cars achieve higher MPG on average than automatic cars. However, this model does not account for other vehicle characteristics, so the estimated transmission effect may be confounded by factors such as vehicle weight or engine power.
+
+```{r model2, echo=TRUE}
+# Adjust for Weight: compares transmission types while holding weight constant.
+m2 <- lm(mpg ~ am + wt, data = mtcars)
+summary(m2)
+confint(m2)
+```
+
+After adjusting for vehicle weight, the estimated effect of transmission decreases, indicating that part of the apparent MPG advantage of manual cars is explained by differences in weight. Weight shows a strong negative association with MPG, confirming that heavier vehicles are less fuel efficient. This model improves explanatory power relative to Model 1.
+
+```{r model3, echo=TRUE}
+# Multiple Regression
+m3 <- lm(mpg ~ am + wt + hp, data = mtcars)
+summary(m3)
+```
+
+Including both weight and horsepower further improves model fit. Both predictors have negative coefficients, indicating that increases in weight or horsepower are associated with lower MPG. Once these variables are included, the transmission effect becomes smaller and less influential, suggesting transmission type alone is not the primary driver of fuel efficiency.
+
+```{r plots, echo=TRUE}
+ggplot(mtcars, aes(hp, mpg)) + geom_point() + 
+  geom_smooth(method="lm", se=TRUE) +
+  labs(title="MPG vs Horsepower", x="Horsepower", y= "MPG")
+
+ggplot(mtcars, aes(wt, hp)) +geom_point() + 
+  geom_smooth(method="lm", se=TRUE) + 
+  labs(title="Weight vs Horsepower")
+
+par(mfrow=c(2,2))
+plot(m3)
+```
+
+Models were compared using adjusted R², AIC, and interpretability. Adding weight substantially improved model performance, while including horsepower provided additional explanatory value without unnecessary complexity. The final model was selected because it achieved better fit while maintaining parsimony and meaningful interpretation of predictors.
+
+### Interpretation of Coefficients
+
+The coefficient for weight represents the expected decrease in MPG for a one-unit increase in vehicle weight, holding other variables constant. The horsepower coefficient indicates reduced fuel efficiency for more powerful engines. The transmission coefficient represents the adjusted MPG difference between manual and automatic cars; its reduced magnitude after adjustment suggests confounding in simpler models.
+
+Confidence intervals indicate uncertainty around these estimates but support the overall negative effects of weight and horsepower on MPG.
+
+## Conclusions
+
+The exploratory analysis indicates that fuel efficiency is strongly related to vehicle characteristics. In particular, miles per gallon (MPG) decreases as vehicle weight increases, suggesting that heavier cars require more fuel to operate. Manual transmission vehicles appear to achieve higher MPG compared to automatic vehicles; however, this observed difference may partly reflect underlying differences in vehicle design rather than transmission alone. Additionally, horsepower and weight are positively correlated, indicating potential multicollinearity among predictors that must be considered when fitting regression models. Overall, these findings suggest that vehicle size and engine performance are key factors influencing fuel efficiency and should be accounted for when evaluating the effect of transmission type.

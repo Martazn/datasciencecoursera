@@ -1,0 +1,91 @@
+---
+title: "Simulation Study of the Central Limit Theorem Using the Exponential Distribution"
+author: "Marta Z. Naves Sánchez"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+# Simulation Study of the Central Limit Theorem Using the Exponential Distribution
+
+### Overview
+
+This report investigates the behavior of the sample mean of exponentially distributed random variables through simulation in R.
+
+We will study 1000 simulations of the mean of 40 exponential random variables are generated using a rate parameter λ=0.2. The results are compared with the theoretical mean and variance predicted by probability theory, and graphical analysis is used to demonstrate that the distribution of the sample means is approximately normal, consistent with the Central Limit Theorem.
+
+### Simulations
+
+The exponential distribution can be generated using the function `rexp(n, lambda)`, where n is the number of observations and lambda is the rate parameter.
+
+We will create a code where a vector called `sample_means` stores the average of 40 exponentially distributed random variables for each of the 1000 simulations. The result is a dataset representing the sampling distribution of the mean.
+
+```{r simulation, echo=TRUE}
+lambda<- 0.2
+n<- 40
+sim <- 1000
+sample_means<- numeric(sim)
+for(i in 1:sim){
+  sample_means[i]<- mean(rexp(n, lambda))
+}
+```
+
+#### Sample Mean versus Theoretical Mean
+
+Now, we will compare the sample mean with the theoretical one.The theoretical mean of an exponential distribution is μ=1/λ
+
+For λ=0.2, μ=1/0.2=5
+
+```{r mean, echo=TRUE}
+mean(sample_means)
+```
+
+For a more visual understanding, we will display a histogram with the distribution of the 1000 simulated sample means. The red vertical line marks the theoretical mean of 5. The simulated sample mean is typically very close to this value, approximately 4.99–5.01 since we are working with a simulation sample. This result confirms that the average of the simulated sample means closely matches the theoretical expectation predicted by the exponential distribution.
+
+```{r hist_mean, echo=TRUE}
+hist(sample_means,probability = TRUE,col = "lightgreen",
+     main= "Distribution of Sample Means n=40",
+     xlab= "Sample Mean")
+abline(v = 1/lambda, col = "red", lwd = 3)
+```
+
+#### Sample Variance versus Theoretical Variance
+
+The variance of an exponential distribution is Var(X)=1/λ²
+
+However, we are analyzing the variance of the sample mean, which is Var(𝓧)= Var(X)/n with n=40.
+
+```{r variance, echo=TRUE}
+var(sample_means)
+```
+
+As we have done before, we will make a histogram to reflect the variability of the sample means. The simulated variance is typically close to 0.625, the theoretical value derived from the formula. Small differences may occur due to randomness in the simulation, but the values are generally very similar. This demonstrates that the variability of the sample mean decreases as the sample size increases, which is consistent with statistical theory.
+
+```{r hist_var, echo=TRUE}
+sample_vars <- numeric(sim)
+for(i in 1:sim){
+  sample_vars[i] <- (var(rexp(n, lambda)))/n}
+
+hist(sample_vars,probability = TRUE, col = "lightblue",
+     main = "Distribution of Sample Variances n=40",
+     xlab = "Sample Variance")
+abline(v = (1/(lambda^2))/n, col = "red", lwd = 3)
+```
+
+### Distribution
+
+The first histogram shows the original exponential distribution, which is clearly skewed and not symmetric. In contrast, the histogram of the sample means appears much more symmetric and bell-shaped. The overlaid normal curve closely matches the simulated distribution. This demonstrates that even though the underlying distribution is not normal, the distribution of the sample mean becomes approximately normal when the sample size is sufficiently large.
+
+This result illustrates the Central Limit Theorem, which states that the sampling distribution of the mean approaches a normal distribution as the sample size increases regardless of the original distribution.
+
+```{r dist, echo=TRUE}
+hist(rexp(1000, lambda),
+     col = "orange",
+     main = "Distribution of Exponential Random Variables",
+     xlab = "Value")
+
+hist(sample_means,probability = TRUE,col = "lightgreen",
+     main= "Distribution of Sample Means n=40",
+     xlab= "Sample Mean")
+x<- seq(min(sample_means), max(sample_means),length = 100)
+lines(x, dnorm(x, mean = 1/lambda, sd = sqrt((1/lambda^2)/n)),col = "red",lwd = 2)
+```

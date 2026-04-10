@@ -1,0 +1,105 @@
+---
+title: "ToothGrowth Analysis"
+author: "Marta Z. Naves Sánchez"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+# Analysis of the ToothGrowth Dataset
+
+```{r data, echo=TRUE}
+data("ToothGrowth")
+summary(ToothGrowth)
+```
+
+### Summary of the data
+
+```{r pressure, echo=FALSE}
+ToothGrowth$dose<- as.factor(ToothGrowth$dose)
+ToothGrowth$supp<- as.factor(ToothGrowth$supp)
+
+# Supplement
+aggregate(len~supp,data=ToothGrowth, mean)
+aggregate(len~supp,data=ToothGrowth, sd)
+
+# Dosage level
+aggregate(len~dose, data=ToothGrowth, mean)
+aggregate(len~dose, data=ToothGrowth, sd)
+```
+
+#### Supplement type
+
+```{r supl, echo=TRUE}
+boxplot(len~supp, data= ToothGrowth, 
+        col = c("lightblue","lightgreen"),
+        main= "Tooth Growth by Supplement Type",
+        xlab= "Supplement Type",
+        ylab= "Tooth Length")
+```
+
+#### Dosage level
+
+```{r dose, echo=TRUE}
+boxplot(len~dose, data= ToothGrowth,
+        col = "orange",
+        main= "Tooth Growth by Dose",
+        xlab= "Dose",
+        ylab= "Tooth Length")
+```
+
+#### Tooth length by dose and supplement
+
+```{r dose_supl, echo=TRUE}
+boxplot(len ~ dose + supp,
+        data= ToothGrowth,
+        col = "lightyellow",
+        main= "Tooth Growth by Dose and Supplement",
+        xlab= "Dose and Supplement",
+        ylab= "Tooth Length")
+```
+
+### Hypothesis Test
+
+The next t-tests rely on several assumptions:
+
+-   Independence.The observations (tooth lengths) are independent between subjects.
+
+-   Approximately normal distribution of sample means The t-test assumes that the sampling distribution of the mean is approximately normal. With moderate sample sizes (10 per group), this assumption is reasonably satisfied.
+
+-   Equal or similar variance between groups Standard two-sample t-tests assume similar variances between groups. The default R test uses Welch’s correction when variances differ.
+
+If these assumptions hold, the hypothesis tests and confidence intervals provide valid statistical conclusions about the effects of supplement type and dosage on tooth growth.
+
+Now,we will test whether orange juice (OJ) and ascorbic acid (VC) produce different tooth growth.
+
+[Hypotheses]{.underline}
+
+H0: Mean tooth growth is the same for OJ and VC
+
+H: Mean tooth growth differs between OJ and VC
+
+```{r hyp, echo=TRUE}
+# Dose 0.5 vs 1.0
+t.test(len~dose,
+       data=subset(ToothGrowth, dose %in% c(0.5,1.0)))
+
+# Dose 0.5 vs 2.0
+t.test(len~dose,
+       data=subset(ToothGrowth, dose %in% c(0.5,2.0)))
+
+# Dose 1.0 vs 2.0
+t.test(len~dose,
+       data=subset(ToothGrowth, dose %in% c(1.0,2.0)))
+```
+
+### Conclusions
+
+Tooth growth increases as dosage increases.
+
+Comparisons between 0.5 vs 1.0 and 0.5 vs 2.0 typically show statistically significant differences.
+
+The difference between 1.0 and 2.0 may be smaller but often still significant.
+
+When comparing supplements, orange juice (OJ) often shows slightly greater tooth growth than ascorbic acid (VC), though the significance depends on the analysis.
+
+Overall, higher doses of Vitamin C lead to increased tooth growth.

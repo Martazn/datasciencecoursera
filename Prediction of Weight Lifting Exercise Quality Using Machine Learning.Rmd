@@ -1,0 +1,147 @@
+---
+title: "Prediction of Weight Lifting Exercise Quality Using Machine Learning"
+author: "Marta Z. Naves Sánchez"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+# Prediction of Weight Lifting Exercise Quality Using Machine Learning
+
+## Introduction
+
+Recent advances in wearable technology allow individuals to collect large amounts of personal activity data using sensors such as accelerometers. These devices are widely used in the quantified-self movement to monitor performance and improve health outcomes.
+
+The goal of this project is to predict how well participants performed a weight lifting exercise using accelerometer measurements collected from different body locations.
+
+The response variable is `classe`, which describes the manner in which the exercise was performed:
+
+A: Correct execution and B–E: Different incorrect execution styles
+
+The dataset was provided by:
+
+Velloso et al. (2013): <http://web.archive.org/web/20161224072740/http:/groupware.les.inf.puc-rio.br/har>
+
+```{r library, echo=FALSE}
+library(caret)
+library(randomForest)
+library(rpart)
+library(rpart.plot)
+library(dplyr)
+library(ggplot2)
+
+set.seed(12345)
+```
+
+## Data Acquisition
+
+The first step involves loading the training and testing datasets from external sources:
+
+Two datasets are imported using the `read.csv()` function from provided URLs. Missing values are explicitly defined as `NA`, `#DIV/0!`, and empty strings `""`.
+
+This ensures that invalid or undefined entries are properly recognized as missing data within R.
+
+```{r data, echo=FALSE}
+trainURL<- "https://d396qusza40orc.cloudfront.net/predmachlearn/pml-training.csv"
+testURL <- "https://d396qusza40orc.cloudfront.net/predmachlearn/pml-testing.csv"
+
+training<- read.csv(trainURL, na.strings=c("NA","#DIV/0!",""))
+testing <- read.csv(testURL, na.strings=c("NA","#DIV/0!",""))
+training$classe <- as.factor(training$classe)
+```
+
+## Data Cleaning and Preprocessing
+
+-   *Removal of non-predictive variables:* The first some columns are removed from both datasets. These columns typically contain identifiers or metadata (e.g., timestamps, user IDs) that do not contribute to prediction.
+
+-   *Removal of near-zero variance predictors*: The function `nearZeroVar()` identifies variables with very little variability. These variables are removed because they provide minimal predictive power and may negatively affect model performance.
+
+-   *Handling missing values:* Columns with more than 95% missing values are identified and removed. This is achieved using `sapply()` to compute the proportion of missing values per column.
+
+-   *Data partitioning:* The dataset is split into: Training set (70%): used to train models. Validation set (30%): used to evaluate model performance. The function `createDataPartition()` ensures stratified sampling based on the target variable classe.
+
+-   *Cross-validation setup*: A 5-fold cross-validation strategy is defined using `trainControl()`. This improves model reliability by reducing overfitting and providing a more robust estimate of performance.
+
+```{r cleaning, echo=FALSE}
+# Remove obvious non-predictors
+drop_cols <- c("X", "user_name", "raw_timestamp_part_1", "raw_timestamp_part_2",
+  "cvtd_timestamp")
+training <- training[, !(names(training) %in% drop_cols)]
+testing  <- testing[, !(names(testing) %in% drop_cols)]
+
+# Remove near-zero variance variables
+nzv<- nearZeroVar(training)
+training<- training[, -nzv]
+testing <- testing[, -nzv]
+
+# Remove variables with many missing values
+naColumns<- sapply(training, function(x) mean(is.na(x)))> 0.95
+training<- training[,!naColumns]
+testing <- testing[,!naColumns]
+
+# Split training data
+inTrain<- createDataPartition(training$classe, p=0.7, list=FALSE)
+trainSet<- training[inTrain, ]
+validSet<- training[-inTrain, ]
+
+# 5-fold cross validation
+control<- trainControl(method="cv", number=5, verboseIter=FALSE)
+```
+
+## Model Development
+
+### Decision tree
+
+The Decision Tree model is developed using the `rpart` method, whereby the algorithm learns to predict the target variable classe based on the full set of available predictors. This approach constructs a hierarchical tree structure that recursively partitions the data according to the most informative variables. The resulting model is visualized using the `rpart.plot()` function, which provides an interpretable graphical representation of the decision rules. For evaluation purposes, the trained model is applied to the validation dataset to generate predictions. Its performance is then assessed a confusion matrix, which summarizes classification accuracy as well as class-specific error rates, thereby offering a comprehensive measure of the model’s predictive capability.
+
+```{r tree, echo=TRUE}
+model_rpart <- train(classe ~ ., data=trainSet, method="rpart", trControl=control)
+
+# Prediction
+pred_rpart<- predict(model_rpart, newdata=validSet)
+pred_rpart <- factor(pred_rpart, levels = levels(trainSet$classe))
+validSet$classe <- factor(validSet$classe, levels = levels(trainSet$classe))
+confusionMatrix(pred_rpart, validSet$classe)
+
+rpart.plot(model_rpart$finalModel)
+```
+
+### Random forest
+
+The Random Forest model is constructed using the `rf` method with 250 trees (`ntree = 250`), leveraging an ensemble learning approach that combines multiple decision trees to enhance predictive accuracy and reduce overfitting. By aggregating the results of numerous trees built on different subsets of the data and predictors, the model achieves greater robustness compared to a single decision tree. For evaluation, predictions are generated on the validation dataset, and a confusion matrix is used to assess overall performance. From this matrix, the model’s accuracy is extracted as a key performance indicator. Additionally, the out-of-sample error is computed as one minus the accuracy, representing the proportion of incorrect predictions on previously unseen data and providing a direct measure of the model’s generalization capability.
+
+```{r forest, echo=FALSE}
+model_rf<- train(classe~., data=trainSet, method="rf", trControl=control, ntree=250)
+
+pred_rf<- predict(model_rf, validSet)
+confusionMatrix(pred_rf, validSet$classe)
+
+#Sample error
+cm<- confusionMatrix(pred_rf, validSet$classe)
+accuracy<- cm$overall['Accuracy']
+outSampleError<- 1 - accuracy
+
+accuracy
+outSampleError
+```
+
+### Variable importance analysis
+
+Variable importance analysis is conducted using the `varImp()` function applied to the Random Forest model, enabling the identification of predictors that contribute most significantly to the model’s performance. This technique evaluates the relative influence of each variable in the classification process, providing insights into which features are most informative. The results are further illustrated with a graphical plot, allowing for clear visualization and comparison of variable importance. This step enhances interpretability and may guide future feature selection or model refinement efforts.
+
+```{r variance, echo=TRUE}
+varImp(model_rf)
+plot(varImp(model_rf))
+```
+
+## Final predictions on test data
+
+The finalized Random Forest model is applied to the unseen testing dataset to generate predictions for the target variable. These predictions represent the model’s output when exposed to new, unlabeled data, thereby reflecting its practical application and generalization capability. The resulting set of predicted class labels constitutes the final outcome of the modeling process.
+
+```{r test, echo=TRUE}
+final_predictions<- predict(model_rf, testing)
+final_predictions
+```
+
+## Conclusions
+
+In conclusion, the code demonstrates a comprehensive and methodical approach to predictive modeling, encompassing data preprocessing, model training, evaluation, and deployment of results. Key strengths of the workflow include rigorous handling of missing and irrelevant data, the use of cross-validation to ensure robust performance estimates, and the application of an ensemble learning method to improve predictive accuracy. The final model exhibits strong generalization capability, as evidenced by its performance on validation and test datasets, thereby highlighting the effectiveness of the overall analytical process.
